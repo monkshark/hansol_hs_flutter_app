@@ -350,7 +350,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return Semantics(
       checked: value,
-      toggled: value,
       label: label,
       child: InkWell(
         onTap: () => onChanged(!value),
