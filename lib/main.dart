@@ -15,7 +15,9 @@ import 'package:hansol_high_school/data/device.dart';
 import 'package:hansol_high_school/data/local_database.dart';
 import 'package:hansol_high_school/data/service_locator.dart';
 import 'package:hansol_high_school/data/setting_data.dart';
+import 'package:hansol_high_school/notification/academic_schedule_notification.dart';
 import 'package:hansol_high_school/notification/daily_meal_notification.dart';
+import 'package:hansol_high_school/notification/personal_schedule_notification.dart';
 import 'package:hansol_high_school/network/offline_queue_manager.dart';
 import 'package:hansol_high_school/notification/deep_link_service.dart';
 import 'package:hansol_high_school/notification/fcm_service.dart';
@@ -120,6 +122,9 @@ Future<void> _deferredInit() async {
   final meal = DailyMealNotification();
   await meal.initializeNotifications();
   await meal.scheduleDailyNotifications();
+
+  unawaited(_safeInit('AcademicScheduleNotification', () => AcademicScheduleNotification().rescheduleAll()));
+  unawaited(_safeInit('PersonalScheduleNotification', () => PersonalScheduleNotification().rescheduleAll()));
 
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   unawaited(_safeInit('FcmService', () => FcmService.initialize()));
@@ -417,10 +422,11 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     _pages = [const MealScreen(), HomeScreen(key: _homeKey), const NoticeScreen()];
     _notificationSubscription = notificationStream.stream.listen((payload) {
-      if (payload == 'meal_screen') {
-        setState(() => _currentIndex = 0);
-        _pageController.jumpToPage(0);
-      }
+      const tabByPayload = {'meal_screen': 0, 'notice_screen': 2};
+      final index = tabByPayload[payload];
+      if (index == null) return;
+      setState(() => _currentIndex = index);
+      _pageController.jumpToPage(index);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _checkAccountExists();
