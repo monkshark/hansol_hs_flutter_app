@@ -56,14 +56,8 @@ class _TeacherTimetableSelectScreenState
       }
       _gradeSubjectGroups[grade] = groups;
 
-      final now = DateTime.now();
-      final monday = now.subtract(Duration(days: now.weekday - 1));
-      final friday = monday.add(const Duration(days: 4));
-      final timetable = await TimetableDataApi.getTimeTable(
-        startDate: monday,
-        endDate: friday,
-        grade: grade.toString(),
-      );
+      final timetable =
+          await TimetableDataApi.getReferenceWeekTimetable(grade.toString());
 
       final sMap = <String, List<_ScheduleInfo>>{};
       const dayNames = ['', '월', '화', '수', '목', '금'];
@@ -85,9 +79,7 @@ class _TeacherTimetableSelectScreenState
               classNum == 'special' ? -1 : (int.tryParse(classNum) ?? -1);
           for (int p = 0; p < subjectsList.length; p++) {
             final name = subjectsList[p];
-            if (name.isEmpty ||
-                name.contains('[보강]') ||
-                name == '토요휴업일') { continue; }
+            if (!TimetableDataApi.isClassSubject(name)) continue;
             final key = '${name}_$classInt';
             sMap.putIfAbsent(key, () => []).add(
               _ScheduleInfo(dayName: dayName, period: p + 1),

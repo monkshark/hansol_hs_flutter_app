@@ -499,4 +499,106 @@ void main() {
       expect(subjects, ['Art', 'Music', 'PE']);
     });
   });
+
+  group('TimetableDataApi 방학·공휴일 처리', () {
+    Map<String, String> row(String date, String classNum, int period, String content) =>
+        {'ALL_TI_YMD': date, 'CLASS_NM': classNum, 'PERIO': '$period', 'ITRT_CNTNT': content};
+
+    String ymd(DateTime d) =>
+        '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
+
+    DateTime thisMonday() {
+      final now = DateTime.now();
+      return DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    }
+
+    test('dayOffLabel: 모든 교시가 같은 문자열이면 그 문자열', () {
+      expect(TimetableDataApi.dayOffLabel({
+        '1': ['겨울방학', '겨울방학', '겨울방학'],
+        '2': ['겨울방학', '', '겨울방학'],
+      }), '겨울방학');
+      expect(TimetableDataApi.dayOffLabel({'1': ['', '광복절', '광복절', '광복절']}), '광복절');
+    });
+
+    test('dayOffLabel: 수업이 섞인 날, 데이터 1개 이하, error 키는 쉬는 날 아님', () {
+      expect(TimetableDataApi.dayOffLabel({'1': ['문학', '세계시민과 지리', '방학식(여름)']}), isNull);
+      expect(TimetableDataApi.dayOffLabel({'1': ['', '수학']}), isNull);
+      expect(TimetableDataApi.dayOffLabel({}), isNull);
+      expect(TimetableDataApi.dayOffLabel({'error': ['x', 'x']}), isNull);
+    });
+
+    test('withoutDaysOff: 쉬는 날만 제거', () {
+      final filtered = TimetableDataApi.withoutDaysOff({
+        '20270104': {'1': ['겨울방학', '겨울방학']},
+        '20261231': {'1': ['영어Ⅱ', '방학식(겨울)']},
+      });
+      expect(filtered.keys, ['20261231']);
+    });
+
+    test('isClassSubject', () {
+      expect(TimetableDataApi.isClassSubject('수학'), isTrue);
+      expect(TimetableDataApi.isClassSubject(''), isFalse);
+      expect(TimetableDataApi.isClassSubject('[보강]대수'), isFalse);
+      expect(TimetableDataApi.isClassSubject('토요휴업일'), isFalse);
+    });
+
+    test('getSubjects: 이번 주가 방학이면 다른 주 과목을 사용', () async {
+      final monday = thisMonday();
+      final vacationDay = ymd(monday);
+      final schoolDay = ymd(monday.subtract(const Duration(days: 7)));
+      mockClient = MockClient((req) async {
+        final from = req.url.queryParameters['TI_FROM_YMD'];
+        if (from == ymd(monday.subtract(const Duration(days: 7)))) {
+          return _utf8Response(timetableResponse(rows: [
+            row(schoolDay, '1', 1, '미적분Ⅰ'),
+            row(schoolDay, '1', 2, '정치'),
+          ]), 200);
+        }
+        return _utf8Response(timetableResponse(rows: [
+          row(vacationDay, '1', 1, '겨울방학'),
+          row(vacationDay, '1', 2, '겨울방학'),
+          row(vacationDay, '2', 1, '겨울방학'),
+        ]), 200);
+      });
+      TimetableDataApi.client = mockClient;
+
+      final subjects = await TimetableDataApi.getSubjects(grade: 2);
+      expect(subjects, ['미적분Ⅰ', '정치']);
+    });
+
+    test('getSubjects: 모든 주가 방학이면 만료된 캐시를 유지', () async {
+      final prefs = await SharedPreferences.getInstance();
+      prefs.setString('subjects-2', jsonEncode(['문학', '영어Ⅱ']));
+      prefs.setInt('subjects-2-timestamp', 0);
+      final vacationDay = ymd(thisMonday());
+      mockClient = MockClient((req) async {
+        return _utf8Response(timetableResponse(rows: [
+          row(vacationDay, '1', 1, '겨울방학'),
+          row(vacationDay, '1', 2, '겨울방학'),
+        ]), 200);
+      });
+      TimetableDataApi.client = mockClient;
+
+      final subjects = await TimetableDataApi.getSubjects(grade: 2);
+      expect(subjects, ['문학', '영어Ⅱ']);
+      expect(prefs.getString('subjects-2'), jsonEncode(['문학', '영어Ⅱ']));
+    });
+
+    test('getAllSubjectCombinations: 방학 문자열은 과목에서 제외', () async {
+      final vacationDay = ymd(thisMonday());
+      final schoolDay = ymd(thisMonday().add(const Duration(days: 1)));
+      mockClient = MockClient((req) async {
+        return _utf8Response(timetableResponse(rows: [
+          row(vacationDay, '1', 1, '대체공휴일'),
+          row(vacationDay, '1', 2, '대체공휴일'),
+          row(schoolDay, '1', 1, '화법과 언어'),
+          row(schoolDay, '2', 1, '역학과 에너지'),
+        ]), 200);
+      });
+      TimetableDataApi.client = mockClient;
+
+      final subjects = await TimetableDataApi.getAllSubjectCombinations(grade: 2);
+      expect(subjects.map((s) => s.subjectName), ['역학과 에너지', '화법과 언어']);
+    });
+  });
 }

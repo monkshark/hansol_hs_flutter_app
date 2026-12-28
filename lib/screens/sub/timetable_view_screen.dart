@@ -174,6 +174,7 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
     }
     const maxPeriods = 7;
     final grid = List.generate(5, (_) => List.filled(maxPeriods, ''));
+    final daysOff = List<String?>.filled(5, null);
     final now = DateTime.now();
     final monday = now.subtract(Duration(days: now.weekday - 1));
     final friday = monday.add(const Duration(days: 4));
@@ -183,12 +184,17 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
         if (dateStr == 'error') return;
         final weekday = DateTime(int.parse(dateStr.substring(0, 4)), int.parse(dateStr.substring(4, 6)), int.parse(dateStr.substring(6, 8))).weekday;
         if (weekday > 5) return;
+        final dayOff = TimetableDataApi.dayOffLabel(classMap);
+        if (dayOff != null) {
+          daysOff[weekday - 1] ??= dayOff;
+          return;
+        }
         classMap.forEach((classNum, subjects) {
           if (classNum == 'error') return;
           final classInt = classNum == 'special' ? -1 : (int.tryParse(classNum) ?? -1);
           for (int p = 0; p < subjects.length && p < maxPeriods; p++) {
             final name = subjects[p];
-            if (name.isEmpty || name.contains('[보강]') || name == '토요휴업일') continue;
+            if (!TimetableDataApi.isClassSubject(name)) continue;
             if (entry.value.containsKey(name) && entry.value[name]!.contains(classInt)) {
               final label = classInt < 0 ? '특' : '$classInt';
               grid[weekday - 1][p] = '$name\n(${entry.key}-$label)';
@@ -197,7 +203,11 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
         });
       });
     }
-    return _TimetableResult(grid: grid, conflicts: {});
+    return _TimetableResult(grid: grid, conflicts: {}, daysOff: _onlyFullDaysOff(grid, daysOff));
+  }
+
+  List<String?> _onlyFullDaysOff(List<List<String>> grid, List<String?> daysOff) {
+    return List.generate(5, (d) => grid[d].every((s) => s.isEmpty) ? daysOff[d] : null);
   }
 
   Future<_TimetableResult> _buildTimetable() async {
@@ -223,6 +233,7 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
 
     const maxPeriods = 7;
     final grid = List.generate(5, (_) => List.filled(maxPeriods, ''));
+    final daysOff = List<String?>.filled(5, null);
 
     timetable.forEach((dateStr, classMap) {
       if (dateStr == 'error') return;
@@ -232,17 +243,22 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
         int.parse(dateStr.substring(6, 8)),
       ).weekday;
       if (weekday > 5) return;
+      final dayOff = TimetableDataApi.dayOffLabel(classMap);
+      if (dayOff != null) {
+        daysOff[weekday - 1] = dayOff;
+        return;
+      }
 
       classMap.forEach((_, subjects) {
         for (int p = 0; p < subjects.length && p < maxPeriods; p++) {
           final name = subjects[p];
-          if (name.isEmpty || name.contains('[보강]') || name == '토요휴업일') continue;
+          if (!TimetableDataApi.isClassSubject(name)) continue;
           grid[weekday - 1][p] = name;
         }
       });
     });
 
-    return _TimetableResult(grid: grid, conflicts: {});
+    return _TimetableResult(grid: grid, conflicts: {}, daysOff: daysOff);
   }
 
   Future<_TimetableResult> _buildSelectedTimetable(
@@ -257,6 +273,7 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
 
     const maxPeriods = 7;
     final grid = List.generate(5, (_) => List.filled(maxPeriods, ''));
+    final daysOff = List<String?>.filled(5, null);
     final conflictSlots = <String, List<String>>{};
 
     final selectedMap = <String, int>{};
@@ -273,13 +290,18 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
       ).weekday;
       if (weekday > 5) return;
       final dayName = ['월', '화', '수', '목', '금'][weekday - 1];
+      final dayOff = TimetableDataApi.dayOffLabel(classMap);
+      if (dayOff != null) {
+        if (selected.isNotEmpty) daysOff[weekday - 1] = dayOff;
+        return;
+      }
 
       classMap.forEach((classNum, subjects) {
         if (classNum == 'error') return;
         final classInt = classNum == 'special' ? -1 : (int.tryParse(classNum) ?? -1);
         for (int p = 0; p < subjects.length && p < maxPeriods; p++) {
           final name = subjects[p];
-          if (name.isEmpty || name.contains('[보강]') || name == '토요휴업일') continue;
+          if (!TimetableDataApi.isClassSubject(name)) continue;
           if (selectedMap.containsKey(name) && selectedMap[name] == classInt) {
             final slot = '${dayName}_${p + 1}';
 
@@ -302,7 +324,7 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
       });
     });
 
-    return _TimetableResult(grid: grid, conflicts: conflictSlots);
+    return _TimetableResult(grid: grid, conflicts: conflictSlots, daysOff: daysOff);
   }
 
   Future<void> _showConflictResolver(_TimetableResult result) async {
@@ -550,7 +572,8 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
 
           final result = snapshot.data!;
           final isEmpty = result.grid.every(
-              (day) => day.every((s) => s.isEmpty));
+              (day) => day.every((s) => s.isEmpty)) &&
+              result.daysOff.every((d) => d == null);
 
           if (isEmpty) return _buildEmptyView(false, 0);
 
@@ -669,13 +692,16 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
           }))),
           ...List.generate(5, (day) {
             final isToday = todayWeekday == day + 1;
+            final dayOff = result.daysOff[day];
             return Expanded(child: Container(
               decoration: isToday ? BoxDecoration(
                 color: (isDark ? AppColors.theme.tertiaryColor : AppColors.theme.primaryColor).withAlpha(23),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.theme.primaryColor.withAlpha(36), width: 1),
               ) : null,
-              child: Column(children: List.generate(maxPeriod, (p) {
+              child: dayOff != null
+                  ? _buildDayOffColumn(dayOff, maxPeriod)
+                  : Column(children: List.generate(maxPeriod, (p) {
                 final name = result.grid[day][p];
                 final slot = '${days[day]}_${p + 1}';
                 final isConflict = result.conflicts.containsKey(slot);
@@ -691,6 +717,23 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
     ]);
   }
 
+  Widget _buildDayOffColumn(String label, int maxPeriod) {
+    return Container(
+      height: Responsive.r(context, 58) * maxPeriod,
+      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: AppColors.theme.lightGreyColor,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Center(child: Text(
+        label.characters.join('\n'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: Responsive.sp(context, 12), fontWeight: FontWeight.w700,
+          height: 1.25, color: AppColors.theme.darkGreyColor),
+      )),
+    );
+  }
+
   Widget _buildTodayView(_TimetableResult result, bool isDark, List<String> days, int maxPeriod, int todayWeekday, AppLocalizations l10n) {
     if (todayWeekday > 5) {
       return Padding(
@@ -701,6 +744,7 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
     }
 
     final todayIndex = todayWeekday - 1;
+    final todayOff = result.daysOff[todayIndex];
     final currentPeriod = _currentPeriodIndex;
     final nowMinutes = _clockNow.hour * 60 + _clockNow.minute;
     final rows = <int>[for (int p = 0; p < maxPeriod; p++) if (result.grid[todayIndex][p].isNotEmpty) p];
@@ -709,7 +753,7 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
       if (rows.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 40),
-          child: Center(child: Text(l10n.widget_noClass,
+          child: Center(child: Text(todayOff != null ? l10n.widget_dayOff(todayOff) : l10n.widget_noClass,
             style: TextStyle(fontSize: Responsive.sp(context, 14), color: AppColors.theme.darkGreyColor))),
         )
       else
@@ -820,15 +864,18 @@ class _TimetableViewScreenState extends State<TimetableViewScreen> {
 class _TimetableResult {
   final List<List<String>> grid;
   final Map<String, List<String>> conflicts;
-  _TimetableResult({required this.grid, required this.conflicts}) {
-    _saveGridAndUpdateWidget(grid);
+  final List<String?> daysOff;
+  _TimetableResult({required this.grid, required this.conflicts, List<String?>? daysOff})
+      : daysOff = daysOff ?? List<String?>.filled(5, null) {
+    _saveGridAndUpdateWidget(grid, this.daysOff);
   }
 
-  static Future<void> _saveGridAndUpdateWidget(List<List<String>> grid) async {
+  static Future<void> _saveGridAndUpdateWidget(List<List<String>> grid, List<String?> daysOff) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final encoded = grid.map((row) => row.join(',')).toList();
       await prefs.setStringList('widget_timetable_grid', encoded);
+      await prefs.setStringList('widget_timetable_days_off', daysOff.map((d) => d ?? '').toList());
       await WidgetService.updateTimetableWidget();
     } catch (e) {
       log('TimetableViewScreen: save grid error: $e');

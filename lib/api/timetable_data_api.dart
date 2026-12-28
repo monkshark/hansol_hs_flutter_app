@@ -161,32 +161,43 @@ class TimetableDataApi {
     return resultMap;
   }
 
-  static Future<Map<String, Map<String, List<String>>>> _getWeekTimetableWithFallback(
+  static bool isClassSubject(String name) =>
+      name.isNotEmpty && !name.contains('[보강]') && name != '토요휴업일';
+
+  static String? dayOffLabel(Map<String, List<String>> classMap) {
+    final entries = <String>[];
+    classMap.forEach((classNum, subjects) {
+      if (classNum == 'error') return;
+      entries.addAll(subjects.where((s) => s.isNotEmpty));
+    });
+    if (entries.length < 2) return null;
+    final first = entries.first;
+    return entries.every((s) => s == first) ? first : null;
+  }
+
+  static Map<String, Map<String, List<String>>> withoutDaysOff(
+      Map<String, Map<String, List<String>>> timetable) {
+    return Map.fromEntries(timetable.entries.where(
+        (e) => e.key == 'error' || dayOffLabel(e.value) == null));
+  }
+
+  static const _referenceWeekOffsets = [0, 1, -1, -2, -3, -4, -5];
+
+  static Future<Map<String, Map<String, List<String>>>> getReferenceWeekTimetable(
       String grade) async {
     final now = DateTime.now();
-    final thisMonday = now.subtract(Duration(days: now.weekday - 1));
+    final thisMonday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
 
-    var timetable = await getTimeTable(
-      startDate: thisMonday,
-      endDate: thisMonday.add(const Duration(days: 4)),
-      grade: grade,
-    );
-    if (_hasData(timetable)) return timetable;
-
-    final nextMonday = thisMonday.add(const Duration(days: 7));
-    timetable = await getTimeTable(
-      startDate: nextMonday,
-      endDate: nextMonday.add(const Duration(days: 4)),
-      grade: grade,
-    );
-    if (_hasData(timetable)) return timetable;
-
-    final prevMonday = thisMonday.subtract(const Duration(days: 7));
-    timetable = await getTimeTable(
-      startDate: prevMonday,
-      endDate: prevMonday.add(const Duration(days: 4)),
-      grade: grade,
-    );
+    Map<String, Map<String, List<String>>> timetable = {};
+    for (final offset in _referenceWeekOffsets) {
+      final monday = thisMonday.add(Duration(days: 7 * offset));
+      timetable = withoutDaysOff(await getTimeTable(
+        startDate: monday,
+        endDate: monday.add(const Duration(days: 4)),
+        grade: grade,
+      ));
+      if (_hasData(timetable)) return timetable;
+    }
     return timetable;
   }
 
@@ -211,17 +222,19 @@ class TimetableDataApi {
 
     List<String> subjects = [];
 
-    final timetable = await _getWeekTimetableWithFallback(grade.toString());
+    final timetable = await getReferenceWeekTimetable(grade.toString());
 
     timetable.forEach((date, classMap) {
       if (date == 'error') return;
       classMap.forEach((classNum, subjectsList) {
-        subjects.addAll(subjectsList
-            .where((name) => name.isNotEmpty && !name.contains('[보강]') && name != '토요휴업일'));
+        subjects.addAll(subjectsList.where(isClassSubject));
       });
     });
 
     subjects = subjects.toSet().toList()..sort();
+    if (subjects.isEmpty && cachedData != null) {
+      return jsonDecode(cachedData).cast<String>();
+    }
     await prefs.setString(cacheKey, jsonEncode(subjects));
     await prefs.setInt(
         '$cacheKey-timestamp', DateTime.now().millisecondsSinceEpoch);
@@ -257,7 +270,7 @@ class TimetableDataApi {
             .add(subject);
       }
 
-      timetable.forEach((date, classMap) {
+      withoutDaysOff(timetable).forEach((date, classMap) {
         int weekday = DateFormat('yyyyMMdd').parse(date).weekday;
         if (weekday >= 6) return;
 
@@ -266,7 +279,7 @@ class TimetableDataApi {
           for (var subject in classSubjects) {
             for (var i = 0; i < subjectsList.length && i < maxPeriods; i++) {
               if (subjectsList[i] == subject.subjectName &&
-                  subject.subjectName != '토요휴업일') {
+                  isClassSubject(subject.subjectName)) {
                 customTimeTable[weekday][i + 1] = subject.subjectName;
               }
             }
@@ -318,7 +331,8 @@ class TimetableDataApi {
     return classCount;
   }
 
-  static Future<List<Subject>?> _loadCachedSubjects(int grade) async {
+  static Future<List<Subject>?> _loadCachedSubjects(int grade,
+      {bool allowStale = false}) async {
     final prefs = await SharedPreferences.getInstance();
     final cacheKey = '$_subjectCacheKeyPrefix$grade';
     final timestampKey = '${cacheKey}_timestamp';
@@ -328,7 +342,8 @@ class TimetableDataApi {
     final currentTime = DateTime.now().millisecondsSinceEpoch;
     const oneWeek = 7 * 24 * 60 * 60 * 1000;
 
-    if (jsonString != null && currentTime - cachedTimestamp < oneWeek) {
+    if (jsonString != null &&
+        (allowStale || currentTime - cachedTimestamp < oneWeek)) {
       try {
         final List<dynamic> jsonList = json.decode(jsonString);
         final subjects = jsonList
@@ -377,7 +392,7 @@ class TimetableDataApi {
       try {
         Set<Subject> subjectSet = {};
 
-        final timetable = await _getWeekTimetableWithFallback(grade.toString());
+        final timetable = await getReferenceWeekTimetable(grade.toString());
 
         if (timetable.isNotEmpty) {
           final firstDate = timetable.keys.first;
@@ -391,7 +406,7 @@ class TimetableDataApi {
             if (classNum == 'error') return;
             final classInt = classNum == 'special' ? -1 : (int.tryParse(classNum) ?? -1);
             for (var subjectName in subjectsList) {
-              if (subjectName.isNotEmpty && !subjectName.contains('[보강]') && subjectName != '토요휴업일') {
+              if (isClassSubject(subjectName)) {
                 subjectSet.add(Subject(
                   subjectName: subjectName,
                   subjectClass: classInt,
@@ -417,8 +432,9 @@ class TimetableDataApi {
         }
         if (subjectList.isNotEmpty) {
           await _saveSubjectsToCache(grade, subjectList);
+          return subjectList;
         }
-        return subjectList;
+        return await _loadCachedSubjects(grade, allowStale: true) ?? subjectList;
       } catch (e) {
         log('$_tag: getAllSubjectCombinations attempt $attempt failed: $e');
         if (attempt == maxRetries) {

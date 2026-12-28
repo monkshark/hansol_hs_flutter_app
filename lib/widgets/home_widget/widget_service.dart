@@ -75,10 +75,15 @@ class WidgetService {
         return;
       }
 
-      final dateStr = DateFormat('M월 d일 (E)', 'ko').format(now);
+      var dateStr = DateFormat('M월 d일 (E)', 'ko').format(now);
 
       final prefs = await SharedPreferences.getInstance();
       final gridData = prefs.getStringList('widget_timetable_grid');
+      final daysOff = prefs.getStringList('widget_timetable_days_off');
+      if (daysOff != null && now.weekday <= 5 && now.weekday - 1 < daysOff.length &&
+          daysOff[now.weekday - 1].isNotEmpty) {
+        dateStr = '$dateStr · ${daysOff[now.weekday - 1]}';
+      }
 
       final subjects = <String>[];
       if (gridData != null && gridData.isNotEmpty) {

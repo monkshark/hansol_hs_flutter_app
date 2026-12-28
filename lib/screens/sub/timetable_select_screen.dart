@@ -66,16 +66,7 @@ class _TimetableSelectScreenState extends State<TimetableSelectScreen> {
   }
 
   Future<void> _buildScheduleMap(int g) async {
-    final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    final friday = monday.add(const Duration(days: 4));
-
-    final timetable = await TimetableDataApi.getTimeTable(
-      startDate: monday,
-      endDate: friday,
-      grade: g.toString(),
-      classNum: null,
-    );
+    final timetable = await TimetableDataApi.getReferenceWeekTimetable(g.toString());
 
     final map = <String, List<SubjectScheduleInfo>>{};
     const dayNames = ['', '월', '화', '수', '목', '금', '토', '일'];
@@ -97,7 +88,7 @@ class _TimetableSelectScreenState extends State<TimetableSelectScreen> {
         final normalizedClassNum = classInt.toString();
         for (int period = 0; period < subjects.length; period++) {
           final subjectName = subjects[period];
-          if (subjectName.contains('[보강]') || subjectName == '토요휴업일') continue;
+          if (!TimetableDataApi.isClassSubject(subjectName)) continue;
 
           final classInt = int.tryParse(normalizedClassNum) ?? -1;
           final key = '${subjectName}_$classInt';

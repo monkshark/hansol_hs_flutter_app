@@ -16,6 +16,7 @@ class CurrentSubjectCard extends StatefulWidget {
 class _CurrentSubjectCardState extends State<CurrentSubjectCard> {
   Timer? _timer;
   DateTime _now = DateTime.now();
+  String? _dayOff;
 
   @override
   void initState() {
@@ -64,6 +65,9 @@ class _CurrentSubjectCardState extends State<CurrentSubjectCard> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _buildEmptyCard(context, AppLocalizations.of(context)!.error_loadFailed);
+        }
+        if (snapshot.hasData && snapshot.data!.isEmpty && _dayOff != null) {
+          return _buildEmptyCard(context, AppLocalizations.of(context)!.widget_dayOff(_dayOff!));
         }
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return _buildEmptyCard(context, AppLocalizations.of(context)!.widget_loadingSchedule);
@@ -126,8 +130,11 @@ class _CurrentSubjectCardState extends State<CurrentSubjectCard> {
       );
       final dateKey = '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
       final classMap = timetable[dateKey];
-      if (classMap == null) return [];
-      return classMap.values.first;
+      _dayOff = classMap == null ? null : TimetableDataApi.dayOffLabel(classMap);
+      if (classMap == null || classMap.isEmpty || _dayOff != null) return [];
+      return classMap.values.first
+          .map((s) => TimetableDataApi.isClassSubject(s) ? s : '')
+          .toList();
     } else {
       final selected = await SubjectDataManager.loadSelectedSubjects(grade);
       final selectedMap = <String, int>{};
@@ -140,7 +147,8 @@ class _CurrentSubjectCardState extends State<CurrentSubjectCard> {
       );
       final dateKey = '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
       final classMap = timetable[dateKey];
-      if (classMap == null) return [];
+      _dayOff = classMap == null || selected.isEmpty ? null : TimetableDataApi.dayOffLabel(classMap);
+      if (classMap == null || _dayOff != null) return [];
 
       const maxPeriods = 7;
       final result = List.filled(maxPeriods, '');
