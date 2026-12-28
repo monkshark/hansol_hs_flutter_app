@@ -87,6 +87,31 @@ class SettingData {
   set localeCode(String value) => _sharedPreferences.setString('localeCode', value);
   String get localeCode => _sharedPreferences.getString('localeCode') ?? '';
 
+  set isAcademicDayBeforeNotificationOn(bool value) =>
+      _sharedPreferences.setBool('isAcademicDayBeforeNotificationOn', value);
+  bool get isAcademicDayBeforeNotificationOn =>
+      _sharedPreferences.getBool('isAcademicDayBeforeNotificationOn') ?? false;
+
+  set isAcademicDayOfNotificationOn(bool value) =>
+      _sharedPreferences.setBool('isAcademicDayOfNotificationOn', value);
+  bool get isAcademicDayOfNotificationOn =>
+      _sharedPreferences.getBool('isAcademicDayOfNotificationOn') ?? false;
+
+  set isPersonalScheduleOnTimeNotificationOn(bool value) =>
+      _sharedPreferences.setBool('isPersonalScheduleOnTimeNotificationOn', value);
+  bool get isPersonalScheduleOnTimeNotificationOn =>
+      _sharedPreferences.getBool('isPersonalScheduleOnTimeNotificationOn') ?? false;
+
+  set isPersonalScheduleTenMinBeforeNotificationOn(bool value) =>
+      _sharedPreferences.setBool('isPersonalScheduleTenMinBeforeNotificationOn', value);
+  bool get isPersonalScheduleTenMinBeforeNotificationOn =>
+      _sharedPreferences.getBool('isPersonalScheduleTenMinBeforeNotificationOn') ?? false;
+
+  set isPersonalScheduleDayBeforeNotificationOn(bool value) =>
+      _sharedPreferences.setBool('isPersonalScheduleDayBeforeNotificationOn', value);
+  bool get isPersonalScheduleDayBeforeNotificationOn =>
+      _sharedPreferences.getBool('isPersonalScheduleDayBeforeNotificationOn') ?? false;
+
   bool getBool(String key, {bool defaultValue = false}) =>
       _sharedPreferences.getBool(key) ?? defaultValue;
   void setBool(String key, bool value) =>

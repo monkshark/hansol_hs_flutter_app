@@ -29,7 +29,7 @@ void main() {
   });
 
   testWidgets('같은 subject는 같은 색상 인덱스 → 결정론적', (tester) async {
-    await tester.pumpWidget(wrap(const Column(children: [
+    await tester.pumpWidget(wrap(Column(children: const [
       Expanded(child: TimetableCell(subject: '국어', isConflict: false, isDark: false)),
       Expanded(child: TimetableCell(subject: '국어', isConflict: false, isDark: false)),
     ])));

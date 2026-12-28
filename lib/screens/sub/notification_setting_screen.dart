@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:hansol_high_school/data/auth_service.dart';
 import 'package:hansol_high_school/data/setting_data.dart';
 import 'package:hansol_high_school/l10n/app_localizations.dart';
+import 'package:hansol_high_school/notification/academic_schedule_notification.dart';
 import 'package:hansol_high_school/notification/daily_meal_notification.dart';
 import 'package:hansol_high_school/notification/fcm_service.dart';
+import 'package:hansol_high_school/notification/personal_schedule_notification.dart';
 import 'package:hansol_high_school/styles/app_colors.dart';
 import 'package:hansol_high_school/widgets/notification_permission_sheet.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -25,6 +27,12 @@ class _NotificationSettingScreenState extends State<NotificationSettingScreen> w
   late TimeOfDay _breakfastTime;
   late TimeOfDay _lunchTime;
   late TimeOfDay _dinnerTime;
+
+  late bool _academicDayBefore;
+  late bool _academicDayOf;
+  late bool _personalOnTime;
+  late bool _personalTenMinBefore;
+  late bool _personalDayBefore;
 
   bool _notiComment = true;
   bool _notiReply = true;
@@ -58,6 +66,11 @@ class _NotificationSettingScreenState extends State<NotificationSettingScreen> w
     _breakfastTime = _parseTime(SettingData().breakfastTime);
     _lunchTime = _parseTime(SettingData().lunchTime);
     _dinnerTime = _parseTime(SettingData().dinnerTime);
+    _academicDayBefore = SettingData().isAcademicDayBeforeNotificationOn;
+    _academicDayOf = SettingData().isAcademicDayOfNotificationOn;
+    _personalOnTime = SettingData().isPersonalScheduleOnTimeNotificationOn;
+    _personalTenMinBefore = SettingData().isPersonalScheduleTenMinBeforeNotificationOn;
+    _personalDayBefore = SettingData().isPersonalScheduleDayBeforeNotificationOn;
     _checkPermission();
     _loadPushSettings();
   }
@@ -148,6 +161,19 @@ class _NotificationSettingScreenState extends State<NotificationSettingScreen> w
     DailyMealNotification().updateNotifications();
   }
 
+  void _saveAcademicSettings() {
+    SettingData().isAcademicDayBeforeNotificationOn = _academicDayBefore;
+    SettingData().isAcademicDayOfNotificationOn = _academicDayOf;
+    AcademicScheduleNotification().rescheduleAll();
+  }
+
+  void _savePersonalScheduleSettings() {
+    SettingData().isPersonalScheduleOnTimeNotificationOn = _personalOnTime;
+    SettingData().isPersonalScheduleTenMinBeforeNotificationOn = _personalTenMinBefore;
+    SettingData().isPersonalScheduleDayBeforeNotificationOn = _personalDayBefore;
+    PersonalScheduleNotification().rescheduleAll();
+  }
+
   @override
   Widget build(BuildContext context) {
     final textColor = Theme.of(context).textTheme.bodyLarge?.color;
@@ -188,6 +214,32 @@ class _NotificationSettingScreenState extends State<NotificationSettingScreen> w
                       setState(() { _dinnerTime = t; _saveMealSettings(); });
                     }, (v) {
                       setState(() { _dinner = v; _saveMealSettings(); });
+                    }),
+                  ]),
+
+                  _sectionTitle(AppLocalizations.of(context)!.notiSetting_academicSection),
+                  _card(cardColor, [
+                    _pushRow(AppLocalizations.of(context)!.notiSetting_academicDayBefore, AppLocalizations.of(context)!.notiSetting_academicDayBeforeDesc, _academicDayBefore, (v) {
+                      setState(() { _academicDayBefore = v; _saveAcademicSettings(); });
+                    }),
+                    _divider(),
+                    _pushRow(AppLocalizations.of(context)!.notiSetting_academicDayOf, AppLocalizations.of(context)!.notiSetting_academicDayOfDesc, _academicDayOf, (v) {
+                      setState(() { _academicDayOf = v; _saveAcademicSettings(); });
+                    }),
+                  ]),
+
+                  _sectionTitle(AppLocalizations.of(context)!.notiSetting_personalSection),
+                  _card(cardColor, [
+                    _pushRow(AppLocalizations.of(context)!.notiSetting_personalOnTime, AppLocalizations.of(context)!.notiSetting_personalOnTimeDesc, _personalOnTime, (v) {
+                      setState(() { _personalOnTime = v; _savePersonalScheduleSettings(); });
+                    }),
+                    _divider(),
+                    _pushRow(AppLocalizations.of(context)!.notiSetting_personalTenMinBefore, AppLocalizations.of(context)!.notiSetting_personalTenMinBeforeDesc, _personalTenMinBefore, (v) {
+                      setState(() { _personalTenMinBefore = v; _savePersonalScheduleSettings(); });
+                    }),
+                    _divider(),
+                    _pushRow(AppLocalizations.of(context)!.notiSetting_personalDayBefore, AppLocalizations.of(context)!.notiSetting_personalDayBeforeDesc, _personalDayBefore, (v) {
+                      setState(() { _personalDayBefore = v; _savePersonalScheduleSettings(); });
                     }),
                   ]),
 

@@ -5,6 +5,7 @@ import 'dart:developer';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:hansol_high_school/data/auth_service.dart';
 import 'package:hansol_high_school/data/schedule_data.dart';
+import 'package:hansol_high_school/notification/personal_schedule_notification.dart';
 import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -71,6 +72,7 @@ class LocalDataBase {
     final db = await database;
     final id = await db.insert('schedules', schedule.toMap());
     syncToFirestore();
+    PersonalScheduleNotification().rescheduleAll();
     return id;
   }
 
@@ -85,6 +87,7 @@ class LocalDataBase {
       );
     }
     syncToFirestore();
+    PersonalScheduleNotification().rescheduleAll();
   }
 
   Stream<List<Schedule>> watchSchedules(DateTime date) async* {
@@ -126,7 +129,7 @@ class LocalDataBase {
     return results;
   }
 
-  Future<List<Schedule>> _getAllSchedules() async {
+  Future<List<Schedule>> getAllSchedules() async {
     final db = await database;
     final rows = await db.query('schedules', orderBy: 'date ASC, startTime ASC');
     return rows.map((row) => Schedule.fromMap(row)).toList();
@@ -135,7 +138,7 @@ class LocalDataBase {
   Future<void> syncToFirestore() async {
     if (!AuthService.isLoggedIn) return;
     try {
-      final all = await _getAllSchedules();
+      final all = await getAllSchedules();
       final uid = AuthService.currentUser!.uid;
       await FirebaseFirestore.instance
           .collection('users').doc(uid)
