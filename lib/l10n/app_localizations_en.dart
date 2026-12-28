@@ -2601,6 +2601,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widget_noClass => 'No more classes today';
 
   @override
+  String widget_dayOff(Object label) {
+    return '$label · No classes today';
+  }
+
+  @override
   String get widget_morning => 'AM';
 
   @override

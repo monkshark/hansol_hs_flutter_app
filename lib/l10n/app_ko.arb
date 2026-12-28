@@ -889,6 +889,8 @@
   "widget_weekend": "주말에는 수업이 없어요",
   "widget_loadingSchedule": "오늘 시간표를 불러오는 중...",
   "widget_noClass": "오늘 남은 수업이 없어요",
+  "widget_dayOff": "{label} · 오늘은 수업이 없어요",
+  "@widget_dayOff": {"placeholders": {"label": {}}},
   "widget_morning": "오전",
   "widget_afternoon": "오후",
   "widget_timetableNotSet": "학년/반을 설정해주세요",

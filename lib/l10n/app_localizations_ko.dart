@@ -2530,6 +2530,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get widget_noClass => '오늘 남은 수업이 없어요';
 
   @override
+  String widget_dayOff(Object label) {
+    return '$label · 오늘은 수업이 없어요';
+  }
+
+  @override
   String get widget_morning => '오전';
 
   @override

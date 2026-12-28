@@ -828,6 +828,7 @@
   "widget_weekend": "No classes on weekends",
   "widget_loadingSchedule": "Loading today's schedule...",
   "widget_noClass": "No more classes today",
+  "widget_dayOff": "{label} · No classes today",
   "widget_morning": "AM",
   "widget_afternoon": "PM",
   "widget_timetableNotSet": "Please set your grade/class",
