@@ -4766,6 +4766,12 @@ abstract class AppLocalizations {
   /// **'오늘 남은 수업이 없어요'**
   String get widget_noClass;
 
+  /// No description provided for @widget_dayOff.
+  ///
+  /// In ko, this message translates to:
+  /// **'{label} · 오늘은 수업이 없어요'**
+  String widget_dayOff(Object label);
+
   /// No description provided for @widget_morning.
   ///
   /// In ko, this message translates to:
